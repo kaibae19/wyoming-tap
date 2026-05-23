@@ -1,0 +1,48 @@
+# Two-instance example: one tap between preproc and Piper, one between HA and the F5 bridge.
+# Each instance forwards to a different upstream and writes to its own subdir.
+#
+# Wiring:
+#   Nabu pipeline:    HA → preproc(:10210) → tap-piper(:10211) → Piper(:10200)
+#   Nabu Kai pipeline: HA → tap-f5(:10221) → F5-bridge(:10220) → F5-TTS(HTTP :8881)
+#
+# Drop either service if you only need to record one engine.
+
+services:
+
+  tap-piper:
+    build: .
+    image: wyoming-tap:local
+    container_name: wyoming-tap-piper
+    restart: unless-stopped
+    ports:
+      - "10211:10211"
+    environment:
+      - LISTEN_PORT=10211
+      - UPSTREAM_HOST=${PIPER_HOST:-host.docker.internal}
+      - UPSTREAM_PORT=${PIPER_PORT:-10200}
+      - SAVE_DIR=/data
+      - KEEP_DAYS=${KEEP_DAYS:-7}
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./recordings/piper:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  tap-f5:
+    build: .
+    image: wyoming-tap:local
+    container_name: wyoming-tap-f5
+    restart: unless-stopped
+    ports:
+      - "10221:10221"
+    environment:
+      - LISTEN_PORT=10221
+      - UPSTREAM_HOST=${F5_BRIDGE_HOST:-host.docker.internal}
+      - UPSTREAM_PORT=${F5_BRIDGE_PORT:-10220}
+      - SAVE_DIR=/data
+      - KEEP_DAYS=${KEEP_DAYS:-7}
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./recordings/f5:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
